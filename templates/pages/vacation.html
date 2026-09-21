@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block content %}
+{% if error %}<div class="notice notice-error">{{ error }}</div>{% endif %}
+{% if note %}<div class="notice notice-{{ note[0] }}">{{ note[1] }}</div>{% endif %}
+
+<section class="panel panel-notice">
+  <p class="panel-lede">Leave, by week of the fiscal year.</p>
+  <p class="muted">Vacation is absence, not work. It is not one of the KPIs, it is
+  never counted in utilisation, and nothing recorded here reaches a project,
+  the assignment queue or an hours total.</p>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{% if is_lead_view %}{{ selected.name }} — leave{% else %}My leave{% endif %}</h2>
+      <p class="muted">{{ selected_year }} runs {{ slot_label(selected_year, 1, 1) }}
+      onward. Hours per month; a week with nobody away is simply zero.</p>
+    </div>
+    <span class="count">{{ "{:,.2f}".format(my_total) }} h</span>
+  </div>
+
+  <form method="get" action="/vacation" class="team-switch">
+    <div class="form-grid">
+      <label class="field">
+        <span>Fiscal year</span>
+        <select name="year" onchange="this.form.submit()">
+          {% for fy in year_choices %}
+            <option value="{{ fy }}" {% if fy == selected_year %}selected{% endif %}>{{ fy }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if teams|length > 1 %}
+      <label class="field">
+        <span>Team</span>
+        <select name="team" onchange="this.form.submit()">
+          {% for t in teams %}
+            <option value="{{ t.id }}" {% if selected and t.id == selected.id %}selected{% endif %}>
+              {{ t.name }} ({{ t.abbreviation }})
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <div class="form-actions">
+        <noscript><button type="submit" class="btn-inline">Show</button></noscript>
+      </div>
+    </div>
+  </form>
+
+  {% if grid %}
+  <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Person</th>
+          {% for m in shape %}<th class="num">{{ month_labels[m][:3] }}</th>{% endfor %}
+          <th class="num">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for person in grid %}
+        <tr>
+          <td class="cell-name">{{ person.name }}</td>
+          {% for m in shape %}
+            <td class="num">{% if person.months[m] %}{{ "{:,.1f}".format(person.months[m]) }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          {% endfor %}
+          <td class="num">{{ "{:,.2f}".format(person.total) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No grid yet for {{ selected_year }}. Rows appear for every active
+  member of a team Monarch is switched on for — set a team's service flag under
+  Admin Settings if this looks empty when it should not.</p>
+  {% endif %}
+</section>
+
+{% if is_lead_view %}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Upcoming leave</h2>
+      <p class="muted">Who is away next, soonest first, with the week resolved to
+      real dates. This is the planning half — you cannot sensibly assign a
+      resource without knowing who is out.</p>
+    </div>
+    <span class="count">{{ upcoming|length }}</span>
+  </div>
+  {% if upcoming %}
+  <div class="table-scroll">
+    <table class="table">
+      <thead><tr><th>Person</th><th>Month</th><th>Week</th><th>Dates</th><th class="num">Hours</th></tr></thead>
+      <tbody>
+        {% for u in upcoming %}
+        <tr>
+          <td class="cell-name">{{ u.name }}</td>
+          <td>{{ month_labels[u.month_number] }}</td>
+          <td>Week {{ u.week_number }}</td>
+          <td class="mono">{{ u.label }}</td>
+          <td class="num">{{ "{:,.2f}".format(u.hours) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No leave recorded ahead of today for {{ selected.name }} in
+  {{ selected_year }}.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Record leave</h2>
+  <p class="muted">One week at a time. Re-entering a week you have already filled
+  replaces that figure rather than adding to it{% if is_lead_view %} — and as team
+  lead you may correct anyone on this team{% endif %}.</p>
+
+  <form method="post" action="/vacation" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="fiscal_year" value="{{ selected_year }}">
+    {% if selected %}<input type="hidden" name="team" value="{{ selected.id }}">{% endif %}
+
+    {% if is_lead_view and grid %}
+    <label class="field">
+      <span>Person</span>
+      <select name="user_id" required>
+        {% for person in grid %}
+          <option value="{{ person.user_id }}" {% if person.user_id == user.id %}selected{% endif %}>{{ person.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% else %}
+    <input type="hidden" name="user_id" value="{{ user.id }}">
+    {% endif %}
+
+    <label class="field">
+      <span>Month</span>
+      <select name="month_number" required>
+        {% for m, weeks in shape.items() %}
+          <option value="{{ m }}">{{ month_labels[m] }} ({{ weeks }} weeks)</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Week</span>
+      <select name="week_number" required>
+        {% for n in range(1, 6) %}<option value="{{ n }}">Week {{ n }}</option>{% endfor %}
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Hours</span>
+      <input type="number" name="hours" min="0" max="200" step="0.5" required>
+    </label>
+
+    <div class="form-actions">
+      <button type="submit" class="btn">Save leave</button>
+    </div>
+  </form>
+  <p class="muted footnote">Most months hold four weeks and some hold five — the
+  month picker says which. Choosing a week a month does not have is refused rather
+  than stored somewhere it could never be seen.</p>
+</section>
+{% endblock %}

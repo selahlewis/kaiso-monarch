@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ page_title }} — {{ app_name }}{% endblock %}</title>
+  {# ?v= is the cache-buster. See rendering.ASSET_VERSION for why it is not optional. #}
+  <link rel="stylesheet" href="/static/css/monarch.css?v={{ asset_version }}">
+  <script>
+    /* Restore the rail's collapsed state BEFORE first paint. Reading it from a
+       DOMContentLoaded handler instead would render the wide rail and then snap
+       it narrow on every single page load - this app is server-rendered, so that
+       is every navigation, not just the first. Guarded because localStorage
+       throws outright in some privacy modes rather than returning null. */
+    try {
+      if (localStorage.getItem("monarch.rail") === "collapsed") {
+        document.documentElement.classList.add("rail-collapsed");
+      }
+    } catch (e) {}
+  </script>
+  <script src="/static/vendor/htmx.min.js" defer></script>
+</head>
+<body>
+{% if user %}
+<div class="shell">
+  {% include "partials/sidebar.html" %}
+  {# Deliberately OUTSIDE the rail. .rail scrolls (overflow-y: auto), which clips
+     on both axes, so a handle straddling its right edge would be cut in half.
+     Positioned against --rail-w instead, so it follows the rail's width without
+     needing to know whether it is collapsed. #}
+  <button class="rail-handle" type="button" id="rail-handle"
+          aria-controls="rail" aria-expanded="true" aria-label="Collapse navigation">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+         stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 6l-6 6 6 6"/>
+    </svg>
+  </button>
+  <main class="main">
+    <header class="topbar">
+      <button class="rail-toggle" type="button" id="rail-toggle"
+              aria-controls="rail" aria-expanded="true" aria-label="Collapse navigation">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="topbar-titles">
+        <h1>{{ page_title }}</h1>
+        {% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}
+      </div>
+    </header>
+    <div class="content">
+      {# TEMPORARY, removed with monarch/sim.py. A simulated session must never
+         be mistaken for a real one - the flag is not gated on ENVIRONMENT, so
+         this banner is the safeguard rather than a decoration. #}
+      {% if user.is_simulated %}
+      <div class="notice notice-sim">
+        <strong>Simulated account.</strong> You are signed in as
+        <span class="mono">{{ user.username }}</span> from Monarch's test user
+        base, not from Kaiso Metrics. Anything recorded here is test data.
+      </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script>
+  /* TWO CONTROLS, ONE PER RAIL SHAPE, rather than one button that behaves two
+     ways. Above 900px the rail is a fixed column and the handle on its edge
+     collapses it; below, the rail is off-canvas — the handle would slide off the
+     screen with it, so the topbar button is the only control that can work
+     there. Each sits where someone would look for it. */
+  (function () {
+    var root = document.documentElement;
+    var handle = document.getElementById("rail-handle");
+    var toggle = document.getElementById("rail-toggle");
+
+    function label(btn, open, verb) {
+      if (!btn) return;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.setAttribute("aria-label", (open ? "Collapse" : "Expand") + " navigation");
+      if (verb) btn.setAttribute("title", (open ? "Collapse" : "Expand") + " navigation");
+    }
+
+    function sync() {
+      label(handle, !root.classList.contains("rail-collapsed"), true);
+      label(toggle, document.body.classList.contains("rail-open"), false);
+    }
+
+    if (handle) {
+      handle.addEventListener("click", function () {
+        var collapsed = root.classList.toggle("rail-collapsed");
+        try {
+          localStorage.setItem("monarch.rail", collapsed ? "collapsed" : "expanded");
+        } catch (e) {}
+        sync();
+      });
+    }
+
+    if (toggle) {
+      toggle.addEventListener("click", function () {
+        document.body.classList.toggle("rail-open");
+        sync();
+      });
+    }
+
+    sync();
+  })();
+</script>
+{% else %}
+  {% block anon_content %}{% endblock %}
+{% endif %}
+</body>
+</html>

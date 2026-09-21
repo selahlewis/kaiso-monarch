@@ -1,0 +1,67 @@
+<aside class="rail" id="rail">
+  <div class="rail-brand">
+    {# The crown from the product logo. SVG path, not an image and not an emoji,
+       so it is stroked by the stylesheet and inherits the rail's colours. #}
+    <svg class="icon rail-crown" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 18h16M4 18L2.5 7.5l5.2 3.2L12 4.5l4.3 6.2 5.2-3.2L20 18z"/>
+    </svg>
+    <span class="rail-wordmark">Monarch</span>
+  </div>
+
+  {% for heading, sections in nav_groups %}
+    {% if heading %}<p class="rail-heading">{{ heading }}</p>{% endif %}
+    <ul class="rail-list">
+      {% for section in sections %}
+        <li>
+          <a href="/{{ section.slug }}"
+             class="rail-link{% if section.slug == active_slug %} is-active{% endif %}"
+             {% if section.slug == active_slug %}aria-current="page"{% endif %}
+             title="{{ section.label }}">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ section.icon }}"/></svg>
+            <span class="rail-label">{{ section.label }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endfor %}
+
+  {% if metrics_url or nexus_url %}
+  <p class="rail-heading">Elsewhere</p>
+  <ul class="rail-list">
+    {% if metrics_url %}
+    <li>
+      <a href="{{ metrics_url }}" class="rail-link rail-link-external">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 6-8M15 6h5v5"/></svg>
+        <span class="rail-label">Kaiso Metrics</span>
+        <svg class="icon icon-sm rail-external-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5"/></svg>
+      </a>
+    </li>
+    {% endif %}
+    {% if nexus_url %}
+    <li>
+      <a href="{{ nexus_url }}" class="rail-link rail-link-external">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 13h6v6H4zM14 13h6v6h-6z"/></svg>
+        <span class="rail-label">Nexus</span>
+        <svg class="icon icon-sm rail-external-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5"/></svg>
+      </a>
+    </li>
+    {% endif %}
+  </ul>
+  {% endif %}
+
+  <div class="rail-foot">
+    <p class="rail-user">{{ user.full_name or user.username }}</p>
+    <p class="rail-role">{{ role_label }}</p>
+    {% if not has_team %}
+      <p class="rail-warning">No team set — an administrator must assign a team before
+      you can be given work.</p>
+    {% endif %}
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="rail-signout" title="Sign out">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l-5-5 5-5M5 12h12M14 4h5v16h-5"/></svg>
+        <span class="rail-label">Sign out</span>
+      </button>
+    </form>
+  </div>
+</aside>

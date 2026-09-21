@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <p class="panel-lede">{{ summary }}</p>
+  <p class="muted">This section is scaffolded but not yet built. What it will hold:</p>
+  <ul class="checklist">
+    {% for item in pending %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

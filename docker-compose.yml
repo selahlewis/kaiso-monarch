@@ -1,0 +1,102 @@
+# Monarch alongside Kaiso Metrics.
+#
+# TWO DATABASES, ONE SERVER. Monarch owns `monarch`; `kaiso` belongs to Metrics
+# and Monarch reaches it through the narrow monarch_reader role (scripts/grants.sql).
+# PostgreSQL cannot join across databases, so there are no foreign keys between
+# them and integrity across that line is application code's job.
+#
+# TWO MODES, ONE FILE:
+#
+#   local   docker compose --profile dev up     starts its own PostgreSQL
+#   server  docker compose up                   joins the Metrics stack's network
+#
+# The bundled PostgreSQL is behind the `dev` profile so it CANNOT start by
+# accident on the Kaiso server, where PostgreSQL is already running as part of
+# the Metrics stack. A second instance there would create a second data volume,
+# bind a second port, and leave Monarch writing to an empty database while
+# Metrics carried on using the real one - a silent failure that looks like
+# "Monarch lost my hours". The safe default is not to start it.
+
+services:
+  # DEVELOPMENT ONLY. See above.
+  postgres:
+    profiles: [dev]
+    image: postgres:16-alpine
+    # env_file injects POSTGRES_* into the container. Compose DOES interpolate
+    # env_file values, so a literal `$` in a password must be escaped as `$$` -
+    # an unescaped `$name` is dropped to a blank string.
+    env_file: .env
+    volumes:
+      - monarch_pgdata:/var/lib/postgresql/data
+      # Creates both databases on first boot of a fresh volume only.
+      - ./scripts/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-monarch}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  monarch:
+    build: .
+    # The database URLs are built IN CODE from the POSTGRES_* parts (monarch.db),
+    # so no password passes through Compose interpolation. Do not add an
+    # `environment:` block with ${...} for them: those resolve against the shell
+    # environment, not env_file, and on a host where .env is the only source they
+    # would silently resolve to empty - which is indistinguishable from
+    # "not configured", so the app would come up unable to reach either database.
+    env_file: .env
+    ports:
+      - "${MONARCH_PORT:-8509}:8509"
+    healthcheck:
+      # /healthz touches BOTH databases on purpose. A web process that is up but
+      # cannot reach one of them is not healthy, and reporting it healthy is how
+      # a broken deploy stays broken quietly.
+      test: ["CMD-SHELL",
+             "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8509/healthz', timeout=4).status==200 else 1)\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    # NO depends_on. In development the dev-profile PostgreSQL is not guaranteed
+    # to be in this project's graph, and on the server the database belongs to
+    # another stack entirely, so a hard dependency would refuse to start.
+    # /healthz is the readiness signal instead, and it reports which side is down.
+    networks: [default, kaiso]
+    restart: unless-stopped
+    # CAP THE CONTAINER LOG. Docker's json-file driver has NO rotation by default
+    # and this host carries no daemon-wide log-opts, so an app log grows until the
+    # disk is full - and this box has already been squeezed once. 30MB ceiling,
+    # which at Monarch's rate is months of history.
+    #
+    # Scoped to this service rather than /etc/docker/daemon.json on purpose:
+    # daemon-wide rotation is the better fix, but applying it means restarting the
+    # Docker daemon, which bounces every container on the host including the CRM
+    # sync worker. This takes effect on Monarch's next recreate and disturbs
+    # nothing else.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  monarch_pgdata:
+
+networks:
+  # The Metrics stack's network, so `postgres` resolves by service name without
+  # publishing the database port to the host. `external: true` means Compose
+  # attaches to it and never creates or removes it - Monarch must not be able to
+  # tear down networking that another stack depends on.
+  #
+  # Confirmed on the Kaiso server via `docker network ls`. Override without
+  # editing this file by setting KAISO_NETWORK in .env.
+  #
+  # NOT the `host` network that also appears in that listing - `host` is Docker's
+  # built-in host-networking driver, not a joinable application network, and on
+  # Docker Desktop for Windows it does not give a container the host's network
+  # stack the way it does on Linux. Monarch needs this bridge network so that
+  # `postgres` resolves to the Metrics stack's database container by service name.
+  kaiso:
+    external: true
+    name: ${KAISO_NETWORK:-kaiso-metrics_default}

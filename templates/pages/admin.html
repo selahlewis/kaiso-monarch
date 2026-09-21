@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block content %}
+{% if error %}<div class="notice notice-error">{{ error }}</div>{% endif %}
+{% if note %}<div class="notice notice-{{ note[0] }}">{{ note[1] }}</div>{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Teams</h2>
+      <p class="muted">Teams are defined in Kaiso Metrics and read from there.
+      Which service flag each team watches in Monarch is Monarch's own setting —
+      a team with no flag set has no queue, however many flagged proposals the
+      CRM holds.</p>
+    </div>
+  </div>
+  <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>Team</th><th>Abbreviation</th><th>Watches</th><th>Monarch</th><th>Change</th></tr>
+      </thead>
+      <tbody>
+        {% for t in teams %}
+        <tr>
+          <td class="cell-name">{{ t.name }}</td>
+          <td class="mono">{{ t.abbreviation }}</td>
+          <td>{{ t.flag_label or "—" }}</td>
+          <td>
+            {% if t.configured and t.enabled %}
+              <span class="pill">on</span>
+            {% elif t.configured %}
+              <span class="pill pill-quiet">switched off</span>
+            {% else %}
+              <span class="pill pill-quiet">not configured</span>
+            {% endif %}
+          </td>
+          <td>
+            <form method="post" action="/admin/team-config" class="row-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="team_id" value="{{ t.id }}">
+              <select name="service_flag" aria-label="Service flag for {{ t.name }}">
+                {% for key, label in service_flags %}
+                  <option value="{{ key }}" {% if key == t.service_flag %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <label class="checkline">
+                <input type="checkbox" name="enabled" value="1"
+                       {% if not t.configured or t.enabled %}checked{% endif %}>
+                <span>On</span>
+              </label>
+              <button type="submit" class="btn-inline">Save</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="muted">No teams found in the Metrics database.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Change log</h2>
+      <p class="muted">What Monarch recorded, newest first. Append-only, and
+      written after an action has already been permitted and done — it reports,
+      it never gates. A deletion carries the hours total at the moment it
+      happened, because the point is to record what was made invisible.</p>
+    </div>
+    <span class="count">{{ entries|length }}</span>
+  </div>
+
+  {% if audit_error %}<div class="notice notice-error">{{ audit_error }}</div>{% endif %}
+
+  {% if entries %}
+  <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>When</th><th>Who</th><th>Did what</th><th>To</th><th>Detail</th><th class="num">Hours</th></tr>
+      </thead>
+      <tbody>
+        {% for e in entries %}
+        <tr>
+          <td class="mono">{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "—" }}</td>
+          <td>{{ e.actor_name or ("User " ~ e.actor_id if e.actor_id else "—") }}</td>
+          <td>{{ e.action_label }} <span class="muted">{{ e.entity_label }}</span></td>
+          <td class="cell-name">
+            {% if e.path %}
+              <a href="{{ e.path }}">{{ e.record_label or "#" ~ e.record_id }}</a>
+            {% else %}
+              {{ e.record_label or "—" }}
+            {% endif %}
+          </td>
+          <td>{{ e.detail or "—" }}</td>
+          <td class="num">{{ "{:,.2f}".format(e.hours_at_deletion) if e.hours_at_deletion is not none else "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted footnote">The hundred most recent entries. Nothing here is
+  editable or removable from the application — the table is the record.</p>
+  {% else %}
+  <p class="muted">Nothing recorded yet. Entries appear as soon as anyone picks
+  up a proposal, assigns a resource, logs hours or changes a team's settings.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>KPIs</h2>
+      <p class="muted">The tags work items are labelled with. Editable here —
+      adding or retiring one takes effect immediately and applies to every team.</p>
+    </div>
+    <span class="count">{{ kpi_rows|length }}</span>
+  </div>
+
+  {% if kpi_error %}<div class="notice notice-error">{{ kpi_error }}</div>{% endif %}
+
+  <p class="muted"><strong>Retiring is not deleting.</strong> A retired KPI stops
+  being offered for new work, but every item already tagged with it keeps the tag
+  and still shows it, greyed. Attribution that was true last year does not stop
+  having been true because the vocabulary moved on.</p>
+
+  <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>KPI</th><th>Status</th><th class="num">Work items</th><th>Years with hours</th><th>Change</th></tr>
+      </thead>
+      <tbody>
+        {% for k in kpi_rows %}
+        <tr>
+          <td class="cell-name">
+            <span class="{{ kpi_classes(k) }}">{{ k.label }}</span>
+            <span class="mono muted">{{ k.slug }}</span>
+          </td>
+          <td>
+            {% if k.retired_at %}<span class="pill pill-quiet">retired</span>
+            {% else %}<span class="pill">in use</span>{% endif %}
+          </td>
+          <td class="num">{{ k.items }}</td>
+          <td class="mono">{{ k.fiscal_years|join(", ") if k.fiscal_years else "—" }}</td>
+          <td>
+            <div class="row-form">
+              {% if k.retired_at %}
+                <form method="post" action="/admin/kpis/{{ k.slug }}/restore" class="row-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn-inline">Restore</button>
+                </form>
+              {% else %}
+                <form method="post" action="/admin/kpis/{{ k.slug }}/retire" class="row-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn-inline">Retire</button>
+                </form>
+              {% endif %}
+
+              {% if may_delete_kpi %}
+                {% if k.blockers %}
+                  <span class="muted" title="{{ k.blockers|join(' ') }}">Cannot delete</span>
+                {% else %}
+                <details class="disclosure">
+                  <summary>Delete permanently</summary>
+                  <div class="notice notice-warn">
+                    {% if k.items %}
+                      <strong>{{ k.items }} work item(s)</strong> still carry
+                      {{ k.label }}{% if k.fiscal_years %}, with hours in
+                      {{ k.fiscal_years|join(", ") }}{% endif %}. Deleting strips the
+                      tag from all of them. This cannot be undone.
+                    {% else %}
+                      Nothing carries {{ k.label }}. Deleting removes it for good.
+                    {% endif %}
+                  </div>
+                  <form method="post" action="/admin/kpis/{{ k.slug }}/delete" class="form-grid">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label class="checkline field-wide">
+                      <input type="checkbox" name="confirm" value="1" required>
+                      <span>I understand this permanently removes the KPI and its tags.</span>
+                    </label>
+                    <div class="form-actions">
+                      <button type="submit" class="btn btn-danger">Delete permanently</button>
+                    </div>
+                  </form>
+                </details>
+                {% endif %}
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="muted">No KPIs defined.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if may_edit_kpi_vocabulary %}
+  <details class="disclosure">
+    <summary>Add a KPI</summary>
+    <form method="post" action="/admin/kpis" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="field field-wide">
+        <span>Label</span>
+        <input type="text" name="label" required maxlength="60"
+               placeholder="e.g. Service Design">
+      </label>
+      <div class="field field-wide">
+        <span>Colour</span>
+        <div class="kpi-swatches">
+          {% for tone in kpi_tones %}
+            <label class="kpi-swatch">
+              <input type="radio" name="tone" value="{{ tone }}" {% if loop.first %}required{% endif %}>
+              <span class="kpi-tone-{{ tone }}"></span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn">Add KPI</button>
+      </div>
+    </form>
+    <p class="muted footnote">The slug is generated from the label and is
+    permanent — a KPI can be renamed later, but not re-slugged, because existing
+    tags point at it. Colour comes from a fixed palette so a chip can still answer
+    to theme and state.</p>
+  </details>
+  {% else %}
+  <p class="muted footnote">Adding and retiring KPIs is for team leads,
+  executives and administrators.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Service flags available</h2>
+  <p class="muted">Maintained by the Metrics CRM sync, derived per proposal as
+  <span class="mono">svc_x = 1 when cost_x &gt; 0</span>. Monarch reads them and
+  never writes them.</p>
+  <ul class="checklist">
+    {% for key, label in service_flags %}
+    <li>{{ label }} <span class="mono muted">{{ key }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

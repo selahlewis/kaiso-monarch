@@ -1,0 +1,76 @@
+[project]
+name = "kaiso-monarch"
+version = "0.1.0"
+description = "Delivery tracking for iGovTT consulting teams - assignment, hours and update notes, alongside Kaiso Metrics."
+requires-python = ">=3.12"
+
+# EVERY DEPENDENCY IS BOUNDED. An open-ended `>=` means the version that ships is
+# whatever was released most recently, so a rebuild can break a working
+# deployment without a line of our own code changing. uv.lock pins the actual
+# resolution; these bounds state the intent behind it.
+dependencies = [
+    # ── Web ──────────────────────────────────────────────────────────────────
+    # starlette is deliberately NOT pinned: letting FastAPI resolve it alone is
+    # the whole benefit, and a second opinion on that pin is how Metrics once
+    # ended up answering 500 before any of its own code ran.
+    "fastapi>=0.141.0,<0.142.0",
+    "uvicorn[standard]>=0.30.0,<1.0.0",
+    "jinja2>=3.1.0,<4.0.0",
+    "python-multipart>=0.0.9,<1.0.0",   # required for every form POST
+
+    # ── Database ─────────────────────────────────────────────────────────────
+    # psycopg2, not psycopg3: monarch.db descends from Metrics' db_compat and
+    # shares its dialect and its driver, so a query moves between the two apps
+    # unchanged.
+    "psycopg2-binary>=2.9.0,<3.0.0",
+
+    # ── Sign-in ──────────────────────────────────────────────────────────────
+    # Monarch has its own login page and checks the SAME bcrypt hashes in the
+    # same users table as Metrics. It VERIFIES passwords and never sets them -
+    # its database role is SELECT-only on that table - so there is no
+    # hash_password anywhere here. If Metrics ever changes algorithm, this
+    # changes with it or sign-in diverges between the two apps.
+    "bcrypt>=4.1.0,<6.0.0",
+
+    # Alembic ONLY as an ordered migration runner over raw SQL - there is no ORM
+    # and no autogenerate. It is here because Metrics has no working migration
+    # path (its init_db() is dead code, and schema changes ride along inside the
+    # sync pipeline) and Monarch holds hours nobody can reconstruct. SQLAlchemy
+    # arrives as Alembic's dependency and is used only by the migration engine.
+    "alembic>=1.13.0,<2.0.0",
+    "sqlalchemy>=2.0.0,<3.0.0",
+]
+
+# NO openpyxl, reportlab or xlrd. The SAO tracker this repo descends from used
+# them for spreadsheet import and PDF export; Monarch has neither feature.
+#
+# NO python-jose. Monarch mints no tokens of its own: the session is an opaque
+# value in a table shared with Metrics, not a signed claim.
+#
+# NO pydantic-settings. Configuration is read from the environment the container
+# is handed (monarch/config.py); parsing a .env from the working directory as
+# well is how a value that looks set turns out not to be.
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0,<10.0.0",
+    "httpx>=0.27.0,<1.0.0",   # FastAPI's TestClient
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["postgres: needs a live PostgreSQL database"]
+
+# THE REPO ROOT ON sys.path, so `import monarch` resolves under pytest.
+#
+# This project deliberately declares no [build-system]: it is an application, not
+# a distribution, and nothing should be installing it into site-packages. uv
+# therefore never installs it, and the app only works at runtime because uvicorn
+# is started with the repo as its working directory.
+#
+# pytest gets no such help. Its rootdir-based sys.path insertion adds `tests/`,
+# not the root, so every test module failed at `from monarch import ...` with
+# ModuleNotFoundError — collection errors, not failures, in CI as much as
+# locally. One line here rather than a [build-system] nobody wants or a
+# conftest.py doing sys.path surgery by hand.
+pythonpath = ["."]

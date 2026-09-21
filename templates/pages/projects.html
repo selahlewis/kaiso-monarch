@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+{% if error %}<div class="notice notice-error">{{ error }}</div>{% endif %}
+{% if note %}<div class="notice notice-{{ note[0] }}">{{ note[1] }}</div>{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Delivery projects</h2>
+      <p class="muted">Work picked up from the queue. One project per team per
+      proposal, so a shared engagement splits cleanly between the teams
+      delivering it.</p>
+    </div>
+    <span class="count">{{ rows|length }}</span>
+  </div>
+
+  {% if rows %}
+  <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Project</th>
+          {% if show_team %}<th>Team</th>{% endif %}
+          <th>Client</th><th>Assigned</th><th>Status</th>
+          <th>Kickoff</th><th class="num">Hours</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="cell-name">
+            <a href="/projects/{{ r.id }}">{{ r.name }}</a>
+            {% if not r.attached and r.origin != "local" %}
+              <span class="pill pill-warn" title="The CRM proposal has been purged. This work item keeps its own snapshot and re-attaches on its own if the proposal returns.">Detached</span>
+            {% endif %}
+            {% if r.origin == "local" %}<span class="pill pill-quiet">Local</span>{% endif %}
+            {% with slugs = r.kpis %}{% include "partials/kpi_chips.html" %}{% endwith %}
+          </td>
+          {% if show_team %}
+          <td>{{ teams_by_id.get(r.team_id, {}).get("abbreviation") or teams_by_id.get(r.team_id, {}).get("name") or "—" }}</td>
+          {% endif %}
+          <td>{{ r.client or r.agency or "—" }}</td>
+          <td>
+            {% if r.assignee_names %}
+              <ul class="stack">
+                {% for name in r.assignee_names %}<li>{{ name }}</li>{% endfor %}
+              </ul>
+            {% else %}
+              <span class="muted">Unassigned</span>
+            {% endif %}
+          </td>
+          <td><span class="pill">{{ statuses.get(r.delivery_status, r.delivery_status) }}</span></td>
+          <td>{{ r.kickoff_date or "—" }}</td>
+          <td class="num">{{ "{:,.2f}".format(r.total_hours) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No projects yet. A Team Lead picks one up from
+  <a href="/queue">To Be Assigned</a>, which lists the proposals carrying your
+  team's service flag.</p>
+  {% endif %}
+</section>
+{% endblock %}

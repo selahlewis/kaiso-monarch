@@ -1,0 +1,97 @@
+# Monarch CI.
+#
+# The postgres service is not optional: MONARCH_TEST_REQUIRE_DB=1 turns a skipped
+# integration suite into a failure. A silently skipped suite is indistinguishable
+# from a passing one, and Monarch holds hours nobody can reconstruct.
+
+trigger:
+  branches:
+    include: [main]
+
+pr:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  UV_CACHE_DIR: $(Pipeline.Workspace)/.uv-cache
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.12'
+
+  - script: |
+      docker run -d --name ci-postgres \
+        -e POSTGRES_USER=monarch -e POSTGRES_PASSWORD=monarch -e POSTGRES_DB=monarch_test \
+        -p 5432:5432 postgres:16-alpine
+      for i in $(seq 1 30); do
+        docker exec ci-postgres pg_isready -U monarch && break
+        sleep 2
+      done
+    displayName: Start PostgreSQL
+
+  - script: |
+      curl -LsSf https://astral.sh/uv/install.sh | sh
+      echo "##vso[task.prependpath]$HOME/.local/bin"
+    displayName: Install uv
+
+  - script: uv sync --frozen
+    displayName: Install dependencies
+
+  - script: uv run pytest -q --junitxml=junit.xml
+    displayName: Run tests
+    env:
+      MONARCH_TEST_DATABASE_URL: postgresql://monarch:monarch@localhost:5432/monarch_test
+      MONARCH_TEST_REQUIRE_DB: '1'
+
+  - task: PublishTestResults@2
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFiles: junit.xml
+      testRunTitle: Monarch
+
+  # The image must build from the same tree the tests ran against.
+  - script: docker build -t kaiso-monarch:$(Build.BuildId) .
+    displayName: Build image
+
+  # A BUILD THAT NEVER RUNS THE IMAGE PROVES ALMOST NOTHING.
+  #
+  # This step exists because of a real failure. docker-entrypoint.sh is mode
+  # 100644 in git, a plain COPY landed it non-executable, and the image built
+  # perfectly green while no container could start. runc reports that as
+  # "executable file not found in $PATH", which points at a missing file rather
+  # than a missing permission bit, and it was only found by hand on the server.
+  #
+  # So this starts the real image with its real ENTRYPOINT and asks it for a
+  # page. It proves four things at once: the entrypoint is executable, the
+  # migrations run, uvicorn serves, and a route renders.
+  #
+  # /login is the probe ON PURPOSE - it is the one route that touches NO
+  # database, so a failure here means the container is broken rather than the
+  # fixture. /healthz would report 503 in CI because there is no Kaiso database
+  # to read, which is correct behaviour and useless as a smoke test.
+  - script: |
+      set -e
+      docker exec ci-postgres psql -U monarch -c "CREATE DATABASE monarch_smoke" >/dev/null
+      docker run -d --name monarch-smoke --network host \
+        -e MONARCH_DATABASE_URL=postgresql://monarch:monarch@localhost:5432/monarch_smoke \
+        -e KAISO_DATABASE_URL=postgresql://monarch:monarch@localhost:5432/monarch_smoke \
+        kaiso-monarch:$(Build.BuildId)
+      for i in $(seq 1 30); do
+        if curl -fsS http://localhost:8509/login >/dev/null 2>&1; then
+          echo "container serves /login"
+          exit 0
+        fi
+        sleep 2
+      done
+      echo "container did not serve /login within 60s. Logs:"
+      docker logs monarch-smoke
+      exit 1
+    displayName: Smoke test the running image
+
+  - script: docker rm -f monarch-smoke || true
+    condition: always()
+    displayName: Clean up smoke container

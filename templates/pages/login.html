@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Sign in — {{ app_name }}{% endblock %}
+{% block anon_content %}
+<main class="signin">
+  <form class="signin-card" method="post" action="/login" autocomplete="on">
+    {# The logo IS the page heading, so it stays inside the <h1> rather than
+       replacing it — the alt text is what a screen reader announces, and a
+       sign-in page with no h1 at all is a worse trade than a repeated name. #}
+    <h1 class="signin-title">
+      {# width/height are the RENDERED size, not the source's 1706x922. They are
+         the aspect-ratio hint that prevents layout shift, and they are also what
+         the image falls back to if the stylesheet is ever missing or stale — at
+         the source size that fallback fills the whole screen. #}
+      <img class="signin-logo" src="/static/img/monarch-logo.png"
+           alt="Kaiso Monarch" width="140" height="76">
+    </h1>
+    <p class="signin-sub">Delivery tracking — assignment, hours and updates.</p>
+
+    {% if error %}
+      <p class="signin-error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <label class="field">
+      <span>Username</span>
+      <input type="text" name="username" value="{{ username }}"
+             autocomplete="username" autocapitalize="none" spellcheck="false"
+             required autofocus>
+    </label>
+
+    <label class="field">
+      <span>Password</span>
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+
+    <button type="submit" class="signin-button">Sign in</button>
+
+    <p class="signin-note">
+      {% if sso_hint and metrics_url %}
+        <a href="{{ metrics_url }}/login">Sign in with Microsoft in Kaiso Metrics</a>
+      {% elif metrics_url %}
+        Your Kaiso Metrics account. Signing in here signs you in there too.
+        <a href="{{ metrics_url }}/login">Use Microsoft sign-in</a>
+      {% else %}
+        Use your Kaiso Metrics username and password.
+      {% endif %}
+    </p>
+  </form>
+</main>
+{% endblock %}

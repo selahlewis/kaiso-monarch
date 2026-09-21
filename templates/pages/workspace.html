@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+{% if error %}<div class="notice notice-error">{{ error }}</div>{% endif %}
+{% if note %}<div class="notice notice-{{ note[0] }}">{{ note[1] }}</div>{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Assigned to me</h2>
+      <p class="muted">Work you are primary or secondary resource on. The hours
+      shown are your own, not the item's total.</p>
+    </div>
+    <span class="count">{{ assigned_count }}</span>
+  </div>
+
+  {% if assigned %}
+  <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>Work item</th><th>Client</th><th>Seat</th><th>Status</th><th class="num">My hours</th></tr>
+      </thead>
+      <tbody>
+        {% for p in assigned %}
+        <tr>
+          <td class="cell-name">
+            <a href="/projects/{{ p.id }}">{{ p.name }}</a>
+            {% if not p.attached %}<span class="pill pill-warn" title="The CRM proposal has been purged. The work item keeps its own snapshot.">Detached</span>{% endif %}
+            {% with slugs = p.kpis %}{% include "partials/kpi_chips.html" %}{% endwith %}
+          </td>
+          <td>{{ p.client or p.agency or "—" }}</td>
+          <td>{{ role_labels.get(p.assignment_role, p.assignment_role) }}</td>
+          <td><span class="pill">{{ delivery_statuses.get(p.delivery_status, p.delivery_status) }}</span></td>
+          <td class="num">{{ "{:,.2f}".format(p.my_hours) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">Nothing assigned to you yet. A Team Lead picks work up from the
+  queue and puts someone in the primary or secondary seat.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Work I raised</h2>
+      <p class="muted">Items you created in Monarch rather than picked up from the
+      CRM. They carry hours, update notes and KPIs exactly as a client engagement
+      does — the difference is where they came from, and who may re-tag them.</p>
+    </div>
+    <span class="count">{{ mine_count }}</span>
+  </div>
+
+  {% if may_create %}
+  <details class="disclosure">
+    <summary>New work item</summary>
+    <form method="post" action="/projects/new" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="field field-wide">
+        <span>Name</span>
+        <input type="text" name="name" required maxlength="200"
+               placeholder="What the work is — e.g. SOW for WASA system">
+      </label>
+      <label class="field field-wide">
+        <span>Description</span>
+        <textarea name="description" rows="2"
+                  placeholder="Optional — a sentence on what it involves"></textarea>
+      </label>
+      {% with selected_slugs = [] %}{% include "partials/kpi_picker.html" %}{% endwith %}
+      <div class="form-actions">
+        <button type="submit" class="btn">Create work item</button>
+      </div>
+    </form>
+    <p class="muted footnote">It belongs to your team. Hold Ctrl (or Cmd) to pick
+    more than one KPI — an item can count toward several.</p>
+  </details>
+  {% else %}
+    <p class="muted">{% if not has_team %}This account has no team set, so it
+    cannot own work items. An administrator sets one in Kaiso Metrics.{% else %}
+    This role does not create work items.{% endif %}</p>
+  {% endif %}
+
+  {% if mine %}
+  <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>Work item</th><th>Status</th><th>Raised</th><th class="num">My hours</th></tr>
+      </thead>
+      <tbody>
+        {% for p in mine %}
+        <tr>
+          <td class="cell-name">
+            <a href="/projects/{{ p.id }}">{{ p.name }}</a>
+            {% with slugs = p.kpis %}{% include "partials/kpi_chips.html" %}{% endwith %}
+          </td>
+          <td><span class="pill">{{ delivery_statuses.get(p.delivery_status, p.delivery_status) }}</span></td>
+          <td class="mono">{{ p.created_at.strftime("%Y-%m-%d") if p.created_at else "—" }}</td>
+          <td class="num">{{ "{:,.2f}".format(p.my_hours) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">You have not raised any work items yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block content %}
+{% if error %}
+  <div class="notice notice-error">{{ error }}</div>
+{% endif %}
+{% if note %}<div class="notice notice-{{ note[0] }}">{{ note[1] }}</div>{% endif %}
+
+{% if not teams %}
+  <section class="panel panel-notice">
+    <h2>Monarch is not switched on for any team yet</h2>
+    <p>A team watches one service flag on incoming proposals — SAO watches
+    Technical Advisory, BT watches Business Advisory. Until a team is configured
+    there is no queue to show.</p>
+    <p class="muted">Set this under Admin Settings. It is a row of configuration,
+    not a release.</p>
+  </section>
+{% else %}
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Proposals flagged {{ flag_label }}</h2>
+        <p class="muted">Live from Kaiso Metrics for {{ selected.name }}.
+        A proposal appears here when its {{ flag_label }} cost is above zero.</p>
+      </div>
+      <span class="count">{{ rows|length }}</span>
+    </div>
+
+    {% if teams|length > 1 %}
+    <form method="get" action="/queue" class="team-switch">
+      <label class="field">
+        <span>Team</span>
+        <select name="team" onchange="this.form.submit()">
+          {% for t in teams %}
+            <option value="{{ t.id }}" {% if t.id == selected.id %}selected{% endif %}>
+              {{ t.name }} ({{ t.abbreviation }})
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+      <noscript><button type="submit" class="btn-inline">Switch</button></noscript>
+    </form>
+    {% endif %}
+
+    {% if rows %}
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Proposal</th><th>Client</th><th>Proposal no.</th>
+            <th class="num">Value (TTD)</th><th>Kickoff</th><th>Status</th>
+            <th>In Monarch</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          {% set project = picked.get(r.suitecrm_id) %}
+          <tr>
+            <td class="cell-name">{{ r.name }}</td>
+            <td>{{ r.client or r.agency or "—" }}</td>
+            <td class="mono">{{ r.proposal_no or "—" }}</td>
+            <td class="num">{{ "{:,.2f}".format(r.total_cost_ttd) if r.total_cost_ttd else "—" }}</td>
+            <td>{{ r.kickoff_date or "—" }}</td>
+            <td><span class="pill pill-quiet">{{ r.status or "—" }}</span></td>
+            <td>
+              {% if project %}
+                <a href="/projects/{{ project.id }}" class="pill pill-done">{{ delivery_statuses.get(project.delivery_status, project.delivery_status) }}</a>
+              {% elif may_pick_up %}
+                <form method="post" action="/projects/pick-up" class="row-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="suitecrm_id" value="{{ r.suitecrm_id }}">
+                  <input type="hidden" name="team_id" value="{{ selected.id }}">
+                  <button type="submit" class="btn-inline">Pick up</button>
+                </form>
+              {% else %}
+                <span class="muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted footnote">
+      {% if may_pick_up %}
+      Picking a proposal up creates {{ selected.name }}'s delivery project from a
+      snapshot of the proposal, and nothing is written back to SuiteCRM. A
+      proposal flagged for two teams can be picked up by each of them
+      independently.
+      {% else %}
+      {{ picked_count }} of these {{ rows|length }} are already in Monarch.
+      Picking a proposal up is a Team Lead action.
+      {% endif %}
+    </p>
+    {% else %}
+    <p class="muted">No proposals currently carry the {{ flag_label }} flag for
+    {{ selected.name }}.</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel panel-notice">
+  <h2>No team set on this account</h2>
+  <p>{{ summary }}</p>
+  <p class="muted">Accounts created by the Metrics CRM sync arrive without a team.
+  An administrator sets one in Kaiso Metrics under Admin Settings &rsaquo; Users;
+  it takes effect here immediately, with no re-sync.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,19 @@
+{# KPI chips for one work item. Read-only everywhere this is included; the editor
+   is a separate block, shown only when the viewer may change them.
+
+   RETIRED KPIs STILL RENDER, greyed. `kpi_map` deliberately includes them: an
+   item tagged with a withdrawn KPI must still show it, or the page would
+   misreport what the item was tagged as. Colour comes from the tone class, never
+   from inline style. #}
+{% if slugs %}
+<ul class="kpi-row">
+  {% for slug in slugs %}
+    {% set kpi = kpi_map.get(slug) %}
+    <li><span class="{{ kpi_classes(kpi) }}"
+              {% if kpi and kpi.retired_at %}title="Retired — no longer offered for new work"{% endif %}>
+      {{ kpi.label if kpi else slug }}</span></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="kpi-none">No KPIs attached.</p>
+{% endif %}

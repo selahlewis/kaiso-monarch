@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+{% if error %}<div class="notice notice-error">{{ error }}</div>{% endif %}
+{% if note %}<div class="notice notice-{{ note[0] }}">{{ note[1] }}</div>{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Updates</h2>
+      <p class="muted">Every note written against your team's projects, most
+      recent first. Append-only — nothing here is edited or removed, so the list
+      is the history.</p>
+    </div>
+    <span class="count">{{ rows|length }}</span>
+  </div>
+
+  {% if rows %}
+  <ul class="timeline">
+    {% for u in rows %}
+    <li>
+      <p class="timeline-date mono">{{ u.entry_date }} · {{ u.author }}</p>
+      <p class="timeline-note">{{ u.note }}</p>
+      <p class="timeline-meta">
+        <a href="/projects/{{ u.project_id }}">{{ u.project_name }}</a>
+      </p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No update notes yet. They are written on a project's own page
+  by the people assigned to it, and by the Team Lead.</p>
+  {% endif %}
+</section>
+{% endblock %}

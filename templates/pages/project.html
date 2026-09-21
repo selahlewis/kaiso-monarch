@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block content %}
+{% if note %}<div class="notice notice-{{ note[0] }}">{{ note[1] }}</div>{% endif %}
+
+{# ── What this item IS ─────────────────────────────────────────────────────
+   Read-only. Everything editable lives in the single form below, so the page
+   has one save button rather than one per section. #}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{ project.name }}</h2>
+      <p class="muted">
+        <span class="pill pill-quiet">{% if is_local %}Local{% else %}From CRM{% endif %}</span>
+        {{ project.client or project.agency or ("Raised in Monarch" if is_local else "No client recorded") }}
+        {%- if project.proposal_no %} · <span class="mono">{{ project.proposal_no }}</span>{% endif %}
+        {%- if project.kickoff_date %} · kickoff {{ project.kickoff_date }}{% endif %}
+        {%- if project.planned_completion_date %} · due {{ project.planned_completion_date }}{% endif %}
+      </p>
+    </div>
+    <span class="count">{{ "{:,.2f}".format(total_hours) }} h</span>
+  </div>
+
+  {% if not attached and not is_local %}
+  <div class="notice notice-warn">
+    <strong>Detached from the CRM.</strong> The SuiteCRM proposal behind this work
+    item has been purged, so everything shown here comes from the snapshot taken
+    when it was picked up. Nothing is lost, and if the proposal is re-synced it
+    re-attaches on its own.
+  </div>
+  {% endif %}
+
+  <dl class="factlist">
+    <div><dt>Value (TTD)</dt><dd class="num">{{ "{:,.2f}".format(project.total_cost_ttd) if project.total_cost_ttd else "—" }}</dd></div>
+    <div><dt>Account manager</dt><dd>{{ project.account_manager or "—" }}</dd></div>
+    <div><dt>CRM proposal</dt><dd class="mono">{{ project.crm_proposal_id or "—" }}</dd></div>
+    <div><dt>Status</dt><dd>{{ statuses.get(project.delivery_status, project.delivery_status) }}</dd></div>
+  </dl>
+
+  <p class="muted footnote"><a href="/projects">&lsaquo; Back to Projects</a></p>
+</section>
+
+{# ── Everything editable, in ONE form ──────────────────────────────────────
+   A form may wrap several <section>s. Each block renders only when the viewer
+   may change that part, and the server re-checks all five permissions
+   independently — a block the viewer may not use is ignored rather than
+   refused, so a member logging hours is never told "no" for a field they
+   never saw. #}
+{% if may_edit_details or may_edit_kpis or may_manage or may_log_hours or may_note %}
+<form method="post" action="/projects/{{ project.id }}/save">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  {% if may_edit_details or may_manage %}
+  <section class="panel">
+    <h2>Details</h2>
+    <div class="form-grid">
+      {% if may_edit_details %}
+      <label class="field field-wide">
+        <span>Name</span>
+        <input type="text" name="name" value="{{ project.name }}" required maxlength="200">
+      </label>
+      <label class="field field-wide">
+        <span>Description</span>
+        <textarea name="description" rows="2">{{ project.description or "" }}</textarea>
+      </label>
+      {% endif %}
+      {% if may_manage %}
+      <label class="field">
+        <span>Status</span>
+        <select name="delivery_status">
+          {% for key, label in statuses.items() %}
+            <option value="{{ key }}" {% if key == project.delivery_status %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="panel">
+    <h2>KPIs</h2>
+    {% if may_edit_kpis %}
+      {# Says the block was on the page, so an empty selection means "clear them
+         all" rather than "this block was not rendered". #}
+      <input type="hidden" name="has_kpis" value="1">
+      {% with selected_slugs = kpi_slugs %}{% include "partials/kpi_picker.html" %}{% endwith %}
+    {% else %}
+      {% with slugs = kpi_slugs %}{% include "partials/kpi_chips.html" %}{% endwith %}
+      {% if not is_local %}
+      <p class="muted footnote">This work item came from the Kaiso Metrics proposal
+      queue. Which KPIs a client engagement counts toward is a reporting judgement
+      and belongs to the team lead, not to whoever is assigned to it.</p>
+      {% endif %}
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Assigned resources</h2>
+        <p class="muted">One primary and one secondary, capped by the database.
+        Only the people assigned may log hours.</p>
+      </div>
+      <span class="count">{{ assignments|length }}{% if not is_local %}/2{% endif %}</span>
+    </div>
+
+    {% if may_manage %}
+    <input type="hidden" name="has_assignment" value="1">
+      {% if is_local %}
+      {# A LOCALLY-RAISED ITEM TAKES A FLAT LIST. A workshop the whole team
+         attends has no primary and no secondary, and two seats meant raising the
+         same work item several times under the same name just to record who was
+         there. Click a person to put them on it. #}
+      <div class="kpi-toggles">
+        {% for c in candidates %}
+          {% set on = assigned_ids and c.id in assigned_ids %}
+          <label class="kpi-toggle">
+            <input type="checkbox" name="assignee" value="{{ c.id }}" {% if on %}checked{% endif %}>
+            <span class="kpi-chip kpi-tone-9">{{ c.full_name or c.username }}</span>
+          </label>
+        {% endfor %}
+      </div>
+      <p class="muted footnote">Anyone selected may log hours against this item.
+      Unselecting somebody frees them; the hours they already logged are kept.</p>
+      {% else %}
+      {# A CRM item is a client engagement: one person accountable, one backing
+         them up. That is a model, not a limit, so it keeps its two seats. #}
+      <div class="form-grid">
+        {% for role in seat_roles %}
+          {% set held = assignments | selectattr("role", "equalto", role) | list | first %}
+          <label class="field">
+            <span>{{ role_labels.get(role, role) }}</span>
+            <select name="{{ role }}">
+              <option value="">— vacant —</option>
+              {% for c in candidates %}
+                <option value="{{ c.id }}" {% if held and c.id == held.user_id %}selected{% endif %}>{{ c.full_name or c.username }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        {% endfor %}
+      </div>
+      <p class="muted footnote">Setting a seat to “vacant” frees it; hours already
+      logged by that person are kept. Assigning someone who holds the other seat
+      moves them rather than giving them both.</p>
+      {% endif %}
+    {% else %}
+    <div class="table-scroll">
+      <table class="table">
+        <thead><tr><th>Role</th><th>Person</th><th class="num">Hours logged</th></tr></thead>
+        <tbody>
+          {% for a in assignments %}
+          <tr>
+            <td>{{ role_labels.get(a.role, a.role) }}</td>
+            <td>{% set person = people.get(a.user_id) %}{{ (person.full_name or person.username) if person else "User " ~ a.user_id }}</td>
+            <td class="num">{{ "{:,.2f}".format(hours_by_user.get(a.user_id, 0)) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="muted">Nobody is assigned yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+
+  {% if may_log_hours %}
+  <section class="panel">
+    <h2>Log hours</h2>
+    <p class="muted">One week at a time, and optional — leave it blank and the
+    rest of your changes still save. Re-entering a week you have already filled
+    replaces that figure rather than adding to it.</p>
+    <div class="form-grid">
+      <label class="field">
+        <span>Fiscal year</span>
+        <select name="fiscal_year">
+          {% for fy in year_choices %}<option value="{{ fy }}" {% if fy == period.fiscal_year %}selected{% endif %}>{{ fy }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>Month</span>
+        <select name="month_number">
+          {% for n in range(1, 13) %}<option value="{{ n }}" {% if n == period.month_number %}selected{% endif %}>{{ month_labels[n] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>Week</span>
+        <select name="week_number">
+          {% for n in range(1, 6) %}<option value="{{ n }}" {% if n == period.week_number %}selected{% endif %}>Week {{ n }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>Hours</span>
+        <input type="number" name="hours" min="0" max="200" step="0.25" placeholder="leave blank to skip">
+      </label>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if may_note %}
+  <section class="panel">
+    <h2>Add an update</h2>
+    <p class="muted">Append-only and optional. Nothing here is edited or removed,
+    so the history below is the record.</p>
+    <div class="form-grid">
+      <label class="field">
+        <span>Date</span>
+        <input type="date" name="entry_date" value="{{ today }}">
+      </label>
+      <label class="field field-wide">
+        <span>Note</span>
+        <textarea name="note" rows="2" placeholder="What moved — leave blank to skip"></textarea>
+      </label>
+    </div>
+  </section>
+  {% endif %}
+
+  {# ── The one save button ────────────────────────────────────────────────
+     Sticky, because the blocks above are long enough that a button at the
+     very bottom would be off-screen while you were still editing. #}
+  <div class="save-bar">
+    <p class="muted">Saves everything on this page at once.</p>
+    <button type="submit" class="btn">Save changes</button>
+  </div>
+</form>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <div><h2>Hours logged</h2>
+      {% if not may_log_hours %}<p class="muted">Hours are entered by the people assigned to this work item.</p>{% endif %}
+    </div>
+    <span class="count">{{ hours|length }}</span>
+  </div>
+  {% if hours %}
+  <div class="table-scroll">
+    <table class="table">
+      <thead><tr><th>Person</th><th>Fiscal year</th><th>Month</th><th>Week</th><th class="num">Hours</th></tr></thead>
+      <tbody>
+        {% for h in hours %}
+        <tr>
+          <td>{% set person = people.get(h.user_id) %}{{ (person.full_name or person.username) if person else "User " ~ h.user_id }}</td>
+          <td class="mono">{{ h.fiscal_year }}</td>
+          <td>{{ month_labels[h.month_number] }}</td>
+          <td>Week {{ h.week_number }}</td>
+          <td class="num">{{ "{:,.2f}".format(h.hours) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">No hours logged against this work item yet.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div><h2>Update history</h2></div>
+    <span class="count">{{ updates|length }}</span>
+  </div>
+  {% if updates %}
+  <ul class="timeline">
+    {% for u in updates %}
+    <li>
+      <p class="timeline-date mono">{{ u.entry_date }} · {% set person = people.get(u.user_id) %}{{ (person.full_name or person.username) if person else "User " ~ u.user_id }}</p>
+      <p class="timeline-note">{{ u.note }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No updates yet.</p>{% endif %}
+</section>
+
+{% if may_manage %}
+{# DELIBERATELY OUTSIDE the save form and still its own button. Deleting is not a
+   change to save — it is destructive, irreversible through the application, and
+   must never ride along with a name edit. #}
+<section class="panel panel-danger">
+  <h2>Delete this work item</h2>
+  <p class="muted">A soft delete. It stops appearing, its hours are kept, and the
+  total at the moment of deletion is written to the change log. A CRM proposal
+  behind it is untouched and can be picked up again.</p>
+  <form method="post" action="/projects/{{ project.id }}/delete" class="form-grid"
+        onsubmit="return confirm('Delete this work item? Its hours are retained but it will no longer appear.')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field field-wide">
+      <span>Reason</span>
+      <input type="text" name="reason" maxlength="200" placeholder="Optional">
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-danger">Delete work item</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+{% if error %}<div class="notice notice-error">{{ error }}</div>{% endif %}
+{% if note %}<div class="notice notice-{{ note[0] }}">{{ note[1] }}</div>{% endif %}
+
+<section class="panel panel-notice">
+  <p class="panel-lede">Which KPIs this team works to.</p>
+  <p class="muted">Narrowing only. The KPI vocabulary itself — adding one,
+  retiring one — is set for the whole organisation under Admin Settings. Here you
+  choose which of those your team uses, and the choice affects nobody else.</p>
+  <p class="muted"><strong>Switching one off does not untag anything.</strong> Work
+  items already carrying it keep it and still show it; it simply stops being
+  offered for new work on this team.</p>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{% if selected %}{{ selected.name }}{% else %}Team{% endif %}</h2>
+      <p class="muted">Click a KPI to switch it on or off for this team.</p>
+    </div>
+    <span class="count">{{ enabled_count }}/{{ rows|length }}</span>
+  </div>
+
+  {% if teams|length > 1 %}
+  <form method="get" action="/team-kpis" class="team-switch">
+    <label class="field">
+      <span>Team</span>
+      <select name="team" onchange="this.form.submit()">
+        {% for t in teams %}
+          <option value="{{ t.id }}" {% if selected and t.id == selected.id %}selected{% endif %}>
+            {{ t.name }} ({{ t.abbreviation }})
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <noscript><button type="submit" class="btn-inline">Show</button></noscript>
+  </form>
+  {% endif %}
+
+  {% if rows %}
+    {% if may_edit %}
+    <form method="post" action="/team-kpis">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="team_id" value="{{ selected.id }}">
+      <div class="kpi-toggles">
+        {% for k in rows %}
+          <label class="kpi-toggle">
+            <input type="checkbox" name="kpi" value="{{ k.slug }}" {% if k.enabled %}checked{% endif %}>
+            <span class="kpi-chip {{ kpi_classes(k) }}">{{ k.label }}</span>
+          </label>
+        {% endfor %}
+      </div>
+      <div class="form-actions" style="margin-top:16px">
+        <button type="submit" class="btn">Save selection</button>
+      </div>
+    </form>
+    {% else %}
+    <div class="kpi-toggles">
+      {% for k in rows %}
+        <span class="kpi-chip {{ kpi_classes(k) }}{% if not k.enabled %} is-off{% endif %}">{{ k.label }}</span>
+      {% endfor %}
+    </div>
+    <p class="muted footnote">Changing this is the team lead's to do.</p>
+    {% endif %}
+  {% else %}
+  <p class="muted">No KPIs are defined yet. An administrator adds them under
+  Admin Settings.</p>
+  {% endif %}
+</section>
+{% endblock %}

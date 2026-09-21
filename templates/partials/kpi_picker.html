@@ -1,0 +1,37 @@
+{# KPI toggles. A checkbox per KPI, styled as a button: click it and it lights up.
+
+   NO SCRIPT. Each toggle is a real <input type="checkbox"> inside its <label>,
+   and the lit state is CSS (`input:checked + .kpi-chip`). It therefore works
+   before htmx loads, with script disabled, and by keyboard — space toggles,
+   because it is a checkbox rather than something pretending to be one.
+
+   MULTI-SELECT IS THE POINT: a work item may carry as many KPIs as apply, which
+   the old <select multiple> technically allowed and visually hid.
+
+   Offers what this TEAM works to (`kpi_choices`), not the whole vocabulary. One
+   already attached but since retired or switched off is carried through below,
+   selected, so saving an unrelated change cannot strip it. #}
+<div class="field field-wide">
+  <span>KPIs</span>
+  <div class="kpi-toggles">
+    {% for kpi in kpi_choices %}
+      <label class="kpi-toggle">
+        <input type="checkbox" name="kpi" value="{{ kpi.slug }}"
+               {% if kpi.slug in selected_slugs %}checked{% endif %}>
+        <span class="kpi-chip {{ kpi_classes(kpi) }}">{{ kpi.label }}</span>
+      </label>
+    {% endfor %}
+
+    {% set offered = kpi_choices | map(attribute='slug') | list %}
+    {% for slug in selected_slugs %}
+      {% if slug not in offered %}
+        {% set kpi = kpi_map.get(slug) %}
+        <label class="kpi-toggle" title="No longer offered — retired, or switched off for this team. Untick to remove it.">
+          <input type="checkbox" name="kpi" value="{{ slug }}" checked>
+          <span class="kpi-chip {{ kpi_classes(kpi) }}">{{ kpi.label if kpi else slug }}</span>
+        </label>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <p class="muted footnote">Click to select. A work item may carry several.</p>
+</div>
