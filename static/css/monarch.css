@@ -1,0 +1,693 @@
+/* Kaiso Monarch — stylesheet.
+ *
+ * THE PALETTE IS MONARCH'S OWN, taken from the product logo: TEAL #016F88 is the
+ * "Kaiso" wordmark, CYAN #00F1FD the crown and the "MONARCH" line. Monarch was
+ * previously painted in Kaiso Metrics' blue (#005EF6 / navy #001745) so the two
+ * apps read as one system; they are now siblings rather than twins, which is
+ * what having its own logo means. Metrics is unchanged.
+ *
+ * EVERY COLOUR IS A TOKEN. There are no bare hex values below the :root block,
+ * and that is a rule rather than a tidiness preference — the previous sheet
+ * carried eighteen one-off literals (#7A1A15, #0B5048, #F5D9A8 …) that no longer
+ * meant anything in particular, so a palette change had to be done by eye and a
+ * missed one showed up as a single stale blue button.
+ *
+ * STATE COLOUR IS SEMANTIC, NOT BRAND. --ok is deliberately GREEN and not the
+ * brand teal: with a teal primary, a teal "Saved." notice is indistinguishable
+ * from an ordinary panel accent, and the one thing a confirmation has to do is
+ * not look like decoration.
+ *
+ * NO EMOJI ANYWHERE. Icons are inline SVG paths from monarch/nav.py, stroked and
+ * coloured by this file, so an icon inherits the rail's active state instead of
+ * carrying its own colour. */
+
+:root {
+  /* ── Brand, from the logo ─────────────────────────────────────────────── */
+  --brand: #016F88;          /* the "Kaiso" wordmark — primary action colour */
+  --brand-dk: #015770;       /* hover */
+  --brand-dp: #01445A;       /* text on a tint, where the mid tone is too light */
+  --accent: #00F1FD;         /* the crown and "MONARCH" — active state, never text */
+  --brand-tint: #E6F4F8;
+  --brand-tint-line: #C3E1EA;
+
+  /* ── Ink and paper ────────────────────────────────────────────────────── */
+  --ink: #0B1F26;
+  --ink-soft: #2E4A53;
+  --muted: #5A7680;
+  --faint: #7E98A1;
+
+  --paper: #F4F8FA;
+  --surface: #FFFFFF;
+  --white: #FFFFFF;      /* text on a dark ground; not a palette choice */
+  --line: #DCE7EB;
+  --hairline: #E8F0F3;
+  --chip: #EDF3F5;
+  --shadow: rgba(11, 31, 38, 0.10);
+
+  /* ── The rail ─────────────────────────────────────────────────────────── */
+  /* Deep teal-ink rather than Metrics' navy. Three steps so rest / hover /
+   * active are distinguishable without any of them reading as a different
+   * surface. */
+  --rail: #052F3A;
+  --rail-2: #0A4353;
+  --rail-3: #0E5568;
+  --rail-line: #0E4757;
+  --rail-btn-line: #17677D;
+  --side-txt: #D6EDF3;
+  --side-muted: #8FB9C5;
+  --side-label: #74A6B5;
+
+  /* ── State ────────────────────────────────────────────────────────────── */
+  /* Each state is a triple: a rule colour, a wash to sit on, and an ink dark
+   * enough to read on that wash. Kept together so a new notice cannot pick two
+   * of the three and invent a fourth look. */
+  --ok: #0E7A56;
+  --ok-bg: #E6F5EE;
+  --ok-ink: #0A4F38;
+
+  --warn: #B45309;
+  --warn-bg: #FEF6E7;
+  --warn-bg-2: #F8EAD2;
+  --warn-ink: #6B3B05;
+  --warn-txt: #F5D9A8;       /* on the dark rail only */
+  --warn-veil: rgba(180, 83, 9, 0.22);
+
+  --err: #B3261E;
+  --err-dk: #8E1E17;
+  --err-bg: #FDECEA;
+  --err-ink: #7A1A15;
+
+  /* ── KPI chip palette ────────────────────────────────────────────────── */
+  /* TWELVE SLOTS, because the KPI set is editable at runtime and a KPI created
+   * today cannot have a stylesheet class of its own — there is no build step.
+   * Each KPI row stores a TONE and picks its colour from here, so colour stays
+   * in CSS and no chip carries `style=` in markup. The cost is that colour comes
+   * from twelve rather than from anything; the gain is that a chip still answers
+   * to theme and state, which is why nav.py stores SVG path data too.
+   *
+   * 1-9 are the original nine KPIs in their original colours, so nothing on
+   * screen changed when the set became editable. 10-12 are spare and chosen to
+   * be unlike the first nine rather than near-misses of them. */
+  --kpi-1-bg: #DBEAFE;
+  --kpi-1-fg: #1D4ED8;
+  --kpi-2-bg: #E0E7FF;
+  --kpi-2-fg: #4338CA;
+  --kpi-3-bg: #EDE9FE;
+  --kpi-3-fg: #6D28D9;
+  --kpi-4-bg: #FCE7F3;
+  --kpi-4-fg: #BE185D;
+  --kpi-5-bg: #CCFBF1;
+  --kpi-5-fg: #0F766E;
+  --kpi-6-bg: #FEF3C7;
+  --kpi-6-fg: #B45309;
+  --kpi-7-bg: #CFFAFE;
+  --kpi-7-fg: #0E7490;
+  --kpi-8-bg: #DCFCE7;
+  --kpi-8-fg: #15803D;
+  --kpi-9-bg: #E2E8F0;
+  --kpi-9-fg: #475569;
+  --kpi-10-bg: #FFE4E6;
+  --kpi-10-fg: #BE123C;
+  --kpi-11-bg: #ECFCCB;
+  --kpi-11-fg: #4D7C0F;
+  --kpi-12-bg: #FFEDD5;
+  --kpi-12-fg: #C2410C;
+
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --rail-w: 250px;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --ring: 2px solid var(--brand);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--brand); }
+
+/* ONE focus rule for the whole application. The previous sheet re-stated the
+ * ring on .field input, .field select, .field textarea and .team-switch select
+ * with a different offset each time, so the same keyboard tab moved between
+ * controls that lit up differently. :focus-visible covers all of them. */
+:focus-visible {
+  outline: var(--ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.icon {
+  width: 20px; height: 20px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.icon-sm { width: 14px; height: 14px; }
+
+/* ── Shell ───────────────────────────────────────────────────────────────── */
+.shell { display: flex; min-height: 100vh; }
+
+.rail {
+  width: var(--rail-w); flex: none;
+  background: var(--rail);
+  color: var(--side-txt);
+  position: fixed; inset: 0 auto 0 0;
+  transition: width 0.15s ease;
+  /* ABOVE THE TOPBAR. The topbar carries z-index 20 and this carried none, so
+   * among positioned elements it painted by DOM order and the topbar won. The
+   * topbar is `position: sticky; top: 0` — sticky VERTICALLY only, so a sideways
+   * scroll slid it straight across the fixed rail. It now passes underneath. */
+  z-index: 30;
+  display: flex; flex-direction: column;
+  overflow-y: auto; padding-bottom: 12px;
+  border-right: 1px solid var(--rail-line);
+}
+
+.rail-brand {
+  display: flex; align-items: center; gap: 10px;
+  padding: 20px 20px 18px;
+  border-bottom: 1px solid var(--rail-line);
+}
+/* The crown from the logo, stroked in the logo's cyan. Not the full lockup: the
+ * wordmark's own teal sits too close to the rail behind it to stay legible at
+ * this size, and a logo that has to be squinted at is worse than a mark plus
+ * type.
+ *
+ * IT CARRIES .icon AND ADDS ONLY COLOUR. Sizing it separately is what made it
+ * 26px next to 20px nav icons — a brand mark a third larger than everything
+ * under it. The shared class is the fix, not a corrected second number. */
+.rail-crown { color: var(--accent); }
+.rail-wordmark { font-weight: 600; letter-spacing: 0.01em; color: var(--white); }
+
+.rail-heading {
+  font-family: var(--mono);
+  font-size: 0.63rem; letter-spacing: 0.13em; text-transform: uppercase;
+  color: var(--side-label);
+  margin: 20px 20px 6px;
+}
+.rail-list { list-style: none; margin: 0; padding: 0 10px; display: grid; gap: 2px; }
+.rail-link {
+  display: flex; align-items: center; gap: 11px;
+  padding: 9px 11px; border-radius: var(--radius-sm);
+  color: var(--side-muted); text-decoration: none;
+  font-size: 0.9rem;
+}
+.rail-link:hover { background: var(--rail-2); color: var(--side-txt); }
+.rail-link.is-active { background: var(--rail-3); color: var(--white); font-weight: 500; }
+.rail-link.is-active .icon { color: var(--accent); }
+.rail-external-mark { margin-left: auto; opacity: 0.55; }
+
+.rail-foot {
+  margin-top: auto; padding: 16px 20px 4px;
+  border-top: 1px solid var(--rail-line);
+  display: grid; gap: 3px;
+}
+.rail-user { margin: 0; font-size: 0.88rem; font-weight: 500; color: var(--white); }
+.rail-role { margin: 0 0 8px; font-family: var(--mono); font-size: 0.68rem; color: var(--side-label); }
+.rail-warning {
+  margin: 0 0 10px; font-size: 0.76rem; line-height: 1.45;
+  color: var(--warn-txt); background: var(--warn-veil);
+  border-left: 2px solid var(--warn); padding: 7px 9px; border-radius: 0 4px 4px 0;
+}
+.rail-signout {
+  width: 100%; padding: 7px 10px; border-radius: var(--radius-sm); cursor: pointer;
+  background: none; border: 1px solid var(--rail-btn-line); color: var(--side-txt);
+  font-family: var(--sans); font-size: 0.84rem;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+}
+.rail-signout:hover { background: var(--brand); border-color: var(--brand); color: var(--white); }
+
+.main { margin-left: var(--rail-w); flex: 1; min-width: 0; transition: margin-left 0.15s ease; }
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  padding: 16px 28px;
+  display: flex; align-items: center; gap: 14px;
+  position: sticky; top: 0; z-index: 20;
+}
+.topbar-titles h1 { margin: 0; font-size: 1.12rem; font-weight: 600; letter-spacing: -0.01em; }
+.topbar-titles p { margin: 2px 0 0; font-size: 0.84rem; color: var(--muted); }
+/* MOBILE ONLY. Above 900px the rail carries its own handle on its edge, which is
+ * where people look for one; down here the rail is off-canvas and a handle
+ * attached to it would slide off the screen with it. */
+.rail-toggle {
+  display: none; background: none; border: 1px solid var(--line);
+  border-radius: var(--radius-sm); padding: 6px; color: var(--ink); cursor: pointer;
+}
+.rail-toggle:hover { background: var(--chip); }
+
+/* The collapse handle, straddling the rail's right edge.
+ *
+ * `left` is derived from --rail-w, the same token the rail's width and the main
+ * column's margin come from, so all three move together on collapse and the
+ * handle never has to be told which state it is in.
+ *
+ * z-index sits ABOVE the rail's 30: the handle is half over the rail and half
+ * over the content, and the rail must not clip the half that belongs to it. */
+.rail-handle {
+  position: fixed;
+  left: calc(var(--rail-w) - 12px);
+  top: 24px;
+  z-index: 31;
+  width: 24px; height: 24px; padding: 0;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--rail-btn-line);
+  background: var(--rail-3);
+  color: var(--side-txt);
+  cursor: pointer;
+  transition: left 0.15s ease, background 0.15s ease;
+}
+.rail-handle:hover { background: var(--brand); border-color: var(--brand); color: var(--white); }
+.rail-handle svg { width: 13px; height: 13px; }
+/* Points the way it will go: left to collapse, right to expand. */
+.rail-collapsed .rail-handle svg { transform: rotate(180deg); }
+
+.content { padding: 24px 28px 60px; display: grid; gap: 20px; align-content: start; }
+
+/* ── Collapsed rail ──────────────────────────────────────────────────────── */
+/* A DESKTOP AFFORDANCE ONLY, so the whole thing is scoped to the wide viewport.
+ * Below 900px the rail is already off-canvas and collapsing it to icons would be
+ * a second, conflicting idea of "hidden" — and a stale `collapsed` in
+ * localStorage from a desktop session would otherwise open a 66px rail on a
+ * phone.
+ *
+ * The class sits on <html>, set before first paint (see base.html), and the only
+ * thing it changes structurally is --rail-w. Both the rail's width and the
+ * main column's margin already derive from that token, so they stay in step
+ * without either being restated here. */
+@media (min-width: 901px) {
+  :root.rail-collapsed { --rail-w: 66px; }
+
+  .rail-collapsed .rail-wordmark,
+  .rail-collapsed .rail-heading,
+  .rail-collapsed .rail-user,
+  .rail-collapsed .rail-role,
+  .rail-collapsed .rail-warning,
+  .rail-collapsed .rail-external-mark { display: none; }
+
+  /* VISUALLY hidden, not display:none. These are the accessible names for
+   * icon-only links; removing them from the tree would leave a screen reader
+   * announcing "link" seven times. */
+  .rail-collapsed .rail-label {
+    position: absolute; width: 1px; height: 1px;
+    padding: 0; margin: -1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+
+  .rail-collapsed .rail-brand { justify-content: center; padding: 20px 0 18px; }
+  .rail-collapsed .rail-list { padding: 0 8px; }
+  .rail-collapsed .rail-link { justify-content: center; padding: 10px 0; gap: 0; }
+  .rail-collapsed .rail-foot { padding: 16px 8px 4px; }
+  .rail-collapsed .rail-signout { padding: 8px 0; }
+
+  /* The group headings go, so the blocks need their own separation. */
+  .rail-collapsed .rail-list + .rail-list { margin-top: 10px; padding-top: 10px;
+                                            border-top: 1px solid var(--rail-line); }
+}
+
+@media (max-width: 900px) {
+  /* The rail slides off-screen here, and the handle is pinned to its edge — it
+   * would go with it. The topbar button is the control at this width. */
+  .rail-handle { display: none; }
+  .rail { transform: translateX(-100%); transition: transform 0.2s ease; z-index: 40; }
+  body.rail-open .rail { transform: none; }
+  .main { margin-left: 0; }
+  .rail-toggle { display: inline-flex; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ── Panels ──────────────────────────────────────────────────────────────── */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+}
+.panel h2 { margin: 0 0 4px; font-size: 1.02rem; font-weight: 600; }
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.panel-lede { margin: 0 0 14px; font-size: 1rem; color: var(--ink-soft); }
+.panel-notice { border-left: 3px solid var(--brand); }
+.panel-danger { border-left: 3px solid var(--err); }
+
+.muted { color: var(--muted); font-size: 0.88rem; }
+.footnote { margin: 14px 0 0; }
+.mono { font-family: var(--mono); font-size: 0.86em; }
+
+.count {
+  font-family: var(--mono); font-weight: 600; font-size: 0.95rem;
+  background: var(--brand-tint); color: var(--brand-dp);
+  padding: 3px 11px; border-radius: 999px;
+}
+
+.checklist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 9px; }
+.checklist li {
+  position: relative; padding-left: 22px;
+  font-size: 0.91rem; color: var(--ink-soft);
+}
+.checklist li::before {
+  content: ""; position: absolute; left: 3px; top: 0.55em;
+  width: 7px; height: 7px; border-radius: 2px; background: var(--brand);
+}
+
+/* Assignee lists inside a table cell, and anywhere else a couple of lines share
+ * one cell. Unstyled <ul> in a table otherwise inherits list bullets and the
+ * browser's own margins, which is the one place the sheet used to lose control
+ * of its own vertical rhythm. */
+.stack { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.stack li { font-size: 0.86rem; }
+
+/* Key/value facts on a detail page. A <dl> rather than a table because it is one
+ * subject's attributes, not rows of like things. */
+.factlist {
+  margin: 0 0 16px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 18px;
+}
+.factlist > div { display: grid; gap: 2px; }
+.factlist dt {
+  font-family: var(--mono); font-size: 0.66rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+}
+.factlist dd { margin: 0; font-size: 0.92rem; }
+.factlist dd.num { font-variant-numeric: tabular-nums; font-family: var(--mono); }
+
+/* ── Notices ─────────────────────────────────────────────────────────────── */
+/* ALL FOUR TOGETHER. The previous sheet defined .notice and .notice-error up
+ * here and .notice-ok and .notice-sim three hundred lines further down, under a
+ * second "Notices" heading — which is how .notice-warn came not to exist at all
+ * and a detached project had nothing to render into. */
+.notice { padding: 12px 16px; border-radius: var(--radius); font-size: 0.9rem; }
+.notice-ok    { background: var(--ok-bg);   border-left: 3px solid var(--ok);    color: var(--ok-ink); }
+.notice-warn  { background: var(--warn-bg); border-left: 3px solid var(--warn);  color: var(--warn-ink); }
+.notice-error { background: var(--err-bg);  border-left: 3px solid var(--err);   color: var(--err-ink); }
+
+/* TEMPORARY, removed with monarch/sim.py. Amber rather than brand: a simulated
+ * session is not an error, but it must not read as business as usual either. */
+.notice-sim {
+  background: var(--warn-bg); border-left: 3px solid var(--warn); color: var(--warn-ink);
+  margin-bottom: 18px;
+}
+.notice-sim .mono { background: var(--warn-bg-2); padding: 1px 5px; border-radius: 3px; }
+
+/* ── Tables ──────────────────────────────────────────────────────────────── */
+.table-scroll { overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
+.table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.table th, .table td {
+  padding: 10px 13px; text-align: left; white-space: nowrap;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+.table thead th {
+  background: var(--chip); color: var(--muted);
+  font-weight: 600; font-size: 0.76rem;
+  letter-spacing: 0.05em; text-transform: uppercase;
+}
+.table tbody tr:last-child td { border-bottom: none; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+.table .cell-name {
+  white-space: normal; min-width: 260px; max-width: 420px; font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.pill {
+  display: inline-block; padding: 2px 9px; border-radius: 999px;
+  font-size: 0.74rem; font-weight: 600;
+  background: var(--brand-tint); color: var(--brand-dp);
+}
+.pill-quiet { background: var(--chip); color: var(--faint); }
+.pill-warn  { background: var(--warn-bg); color: var(--warn-ink); margin-left: 6px; }
+/* A pill that is also a link — the queue's "already in Monarch" cell. */
+a.pill-done { background: var(--ok-bg); color: var(--ok-ink); text-decoration: none; }
+a.pill-done:hover { background: var(--ok); color: var(--white); }
+
+/* ── KPI chips ───────────────────────────────────────────────────────────── */
+/* A KPI is a TAG ON A WORK ITEM, not a container for it, so chips sit beside a
+ * name rather than heading a section. Rendered read-only wherever an item
+ * appears, including for people who may not edit them: someone assigned to a CRM
+ * project needs to see what it counts toward even though the judgement is not
+ * theirs. */
+.kpi-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 0; padding: 0; list-style: none; }
+.kpi-chip {
+  display: inline-block; padding: 2px 9px; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 600; white-space: nowrap;
+}
+.kpi-none { font-size: 0.78rem; color: var(--faint); }
+
+/* The picker. A native multi-select rather than a bank of checkboxes: it works
+ * without script, and nine options do not justify the vertical space. */
+.kpi-picker { min-height: 132px; }
+.kpi-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+
+
+.kpi-tone-1 { background: var(--kpi-1-bg); color: var(--kpi-1-fg); }
+.kpi-tone-2 { background: var(--kpi-2-bg); color: var(--kpi-2-fg); }
+.kpi-tone-3 { background: var(--kpi-3-bg); color: var(--kpi-3-fg); }
+.kpi-tone-4 { background: var(--kpi-4-bg); color: var(--kpi-4-fg); }
+.kpi-tone-5 { background: var(--kpi-5-bg); color: var(--kpi-5-fg); }
+.kpi-tone-6 { background: var(--kpi-6-bg); color: var(--kpi-6-fg); }
+.kpi-tone-7 { background: var(--kpi-7-bg); color: var(--kpi-7-fg); }
+.kpi-tone-8 { background: var(--kpi-8-bg); color: var(--kpi-8-fg); }
+.kpi-tone-9 { background: var(--kpi-9-bg); color: var(--kpi-9-fg); }
+.kpi-tone-10 { background: var(--kpi-10-bg); color: var(--kpi-10-fg); }
+.kpi-tone-11 { background: var(--kpi-11-bg); color: var(--kpi-11-fg); }
+.kpi-tone-12 { background: var(--kpi-12-bg); color: var(--kpi-12-fg); }
+
+/* A RETIRED KPI STILL RENDERS, greyed. Its attachments are historical fact —
+ * work that counted toward it last year still counted toward it — so hiding the
+ * chip would silently rewrite what a work item was tagged as. Greying says
+ * "withdrawn from use" without saying "never happened". */
+.kpi-chip.is-retired {
+  background: var(--chip); color: var(--faint);
+  text-decoration: line-through; text-decoration-thickness: 1px;
+}
+
+/* ── The save bar ────────────────────────────────────────────────────────── */
+/* ONE BUTTON FOR THE WHOLE PAGE. The work item page used to carry seven forms
+ * and seven buttons — changing three things meant three round trips and three
+ * chances to forget one. Everything editable is now a single form and this is
+ * its only submit.
+ *
+ * Sticky, because the blocks above it are long enough that a button at the very
+ * bottom would be off-screen while you were still editing. It stops at the
+ * bottom of the form rather than floating over the read-only history below. */
+.save-bar {
+  position: sticky; bottom: 12px; z-index: 15;
+  margin-top: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 13px 22px;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap;
+  box-shadow: 0 2px 14px var(--shadow);
+}
+.save-bar p { margin: 0; }
+
+/* ── KPI toggles ─────────────────────────────────────────────────────────── */
+/* A checkbox per KPI, drawn as a button. Click it and it lights up.
+ *
+ * THE INPUT IS REAL AND STILL FOCUSABLE. It is moved out of sight rather than
+ * `display: none`, which would take it out of the tab order and the
+ * accessibility tree — the chip would then look like a control and behave like
+ * nothing. Space toggles it because it is genuinely a checkbox. */
+.kpi-toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.kpi-toggle { cursor: pointer; line-height: 0; }
+.kpi-toggle input {
+  position: absolute; width: 1px; height: 1px;
+  margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0;
+}
+/* Unselected: the KPI's own colour, drained. Recognisable as itself, clearly
+ * not chosen — rather than a uniform grey that makes nine identical buttons. */
+/* BIGGER THAN A READ-ONLY CHIP, deliberately. The chips on a table row are
+ * labels and stay compact; these are controls, and "Operational Excellence" at
+ * label size gives a 24px-tall target that reads as cramped and is awkward to
+ * hit. inline-flex with a min-height rather than vertical padding so every tile
+ * is the same height whatever the label's length — a ragged row of pills is what
+ * made them look accidental. */
+.kpi-toggle .kpi-chip {
+  display: inline-flex; align-items: center;
+  min-height: 38px; padding: 0 16px;
+  font-size: 0.86rem; line-height: 1.2;
+  cursor: pointer;
+  border: 1px solid transparent;
+  opacity: 0.5; filter: saturate(0.35);
+  transition: opacity 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+}
+.kpi-toggle:hover .kpi-chip { opacity: 0.8; filter: saturate(0.7); }
+/* Selected: full colour, plus a ring in its own ink so the state does not rely
+ * on colour alone — the same chip at 50% and 100% opacity is not a difference
+ * everyone can see. */
+.kpi-toggle input:checked + .kpi-chip {
+  opacity: 1; filter: none;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.kpi-toggle input:focus-visible + .kpi-chip {
+  outline: var(--ring); outline-offset: 2px;
+}
+/* A retired or team-disabled KPI that is still attached: struck through, and it
+ * cannot be re-selected once unticked because the toggle is not offered. */
+.kpi-toggle input:checked + .kpi-chip.is-retired { box-shadow: inset 0 0 0 1.5px var(--faint); }
+
+/* A read-only "switched off" chip, for somebody who may see a team's selection
+ * but not change it. Drained like an unselected toggle, without the affordance. */
+.kpi-chip.is-off { opacity: 0.45; filter: saturate(0.3); }
+
+/* The swatch picker on Admin Settings: pick a tone, see the tone. */
+.kpi-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.kpi-swatch { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; }
+.kpi-swatch span {
+  width: 22px; height: 22px; border-radius: 5px; display: inline-block;
+  border: 1px solid var(--line);
+}
+
+/* ── Controls ────────────────────────────────────────────────────────────── */
+/* ONE rule for every text-like control. The previous sheet styled `.field input`
+ * in the sign-in block and `.field select, .field textarea` again in the forms
+ * block, with the same declarations written twice — so the two drifted, and a
+ * <select> next to an <input> sat a pixel off. */
+.field { display: grid; gap: 5px; }
+.field > span {
+  font-family: var(--mono); font-size: 0.68rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+}
+.field input,
+.field select,
+.field textarea {
+  font-family: var(--sans); font-size: 0.95rem; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--ink); width: 100%;
+}
+.field textarea { resize: vertical; line-height: 1.5; }
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible { border-color: var(--brand); }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px 16px;
+  align-items: end;
+  margin-top: 14px;
+}
+.form-grid .field-wide { grid-column: 1 / -1; }
+.form-actions { grid-column: 1 / -1; }
+
+.inline-form { display: flex; align-items: flex-end; gap: 10px; margin-top: 12px; }
+.inline-form .field { max-width: 240px; }
+
+/* One form per table row — the admin team list, and the queue's Pick up button.
+ * Wraps rather than overflowing, because the row is already the widest thing on
+ * those pages. */
+.row-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
+.row-form select {
+  font-family: var(--sans); font-size: 0.85rem; padding: 5px 8px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--ink);
+}
+.checkline { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; color: var(--muted); }
+
+.team-switch { margin: -4px 0 18px; }
+.team-switch .field { max-width: 320px; }
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+/* THREE SIZES, ONE FAMILY. .btn, .signin-button and .btn-inline were three
+ * separate declarations of the same button with three different paddings and
+ * two different hovers; they now share everything but scale. */
+.btn, .signin-button, .btn-inline {
+  font-family: var(--sans); font-weight: 600; cursor: pointer;
+  border-radius: var(--radius-sm); border: 1px solid transparent;
+}
+.btn, .signin-button {
+  padding: 9px 18px; font-size: 0.92rem;
+  background: var(--brand); color: var(--white);
+}
+.btn:hover, .signin-button:hover { background: var(--brand-dk); }
+.signin-button { margin-top: 4px; padding: 10px 16px; font-size: 0.95rem; }
+
+/* The quiet one: a secondary action sitting inside a row or beside a select. */
+.btn-inline {
+  padding: 6px 12px; font-size: 0.85rem; font-weight: 500;
+  background: var(--surface); border-color: var(--line); color: var(--brand-dp);
+}
+.btn-inline:hover { background: var(--brand-tint); border-color: var(--brand-tint-line); }
+
+.btn-danger { background: var(--err); }
+.btn-danger:hover { background: var(--err-dk); }
+
+/* ── Sign in ─────────────────────────────────────────────────────────────── */
+.signin { min-height: 100vh; display: grid; place-items: center; background: var(--rail); padding: 24px; }
+.signin-card {
+  background: var(--surface); border-radius: 12px;
+  padding: 34px 32px; width: 100%; max-width: 380px; display: grid; gap: 14px;
+}
+/* The full logo lockup, which belongs HERE rather than in the rail: a white card
+ * is the background the wordmark's teal was drawn for. */
+/* 1706x922 source, so 1.85:1 — 140px wide renders 76px tall. Sized by width
+ * because that is what the 380px card constrains; height follows the ratio and
+ * is never set, so the lockup cannot be squashed at any viewport. */
+.signin-logo { display: block; width: 140px; max-width: 100%; height: auto; }
+.signin-title { margin: 0; }
+.signin-sub { margin: -8px 0 4px; font-size: 0.88rem; color: var(--muted); }
+.signin-card code { font-family: var(--mono); background: var(--chip); padding: 1px 5px; border-radius: 3px; }
+
+.signin-error {
+  margin: 0; padding: 10px 13px; border-radius: var(--radius-sm); font-size: 0.87rem;
+  background: var(--err-bg); border-left: 3px solid var(--err); color: var(--err-ink);
+}
+.signin-note { margin: 2px 0 0; font-size: 0.83rem; color: var(--muted); line-height: 1.5; }
+.signin-note a { color: var(--brand); }
+
+/* ── Disclosure ──────────────────────────────────────────────────────────── */
+/* The create form is behind a <details> so the list of existing records is what
+ * the page opens on. Native element, no script: it works before htmx loads and
+ * with it disabled. */
+.disclosure { margin: 4px 0 20px; border-top: 1px solid var(--hairline); padding-top: 14px; }
+.disclosure > summary {
+  cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--brand);
+  list-style: none; display: inline-flex; align-items: center; gap: 6px;
+}
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s;
+}
+.disclosure[open] > summary::before { transform: rotate(45deg); }
+
+/* ── Records ─────────────────────────────────────────────────────────────── */
+.pillar-block { margin-top: 22px; }
+.pillar-heading {
+  margin: 0 0 10px; font-size: 0.76rem; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+  font-family: var(--mono);
+}
+
+/* Update notes. Append-only, so this reads as a history rather than a list of
+ * editable rows — no affordance that suggests otherwise. */
+.timeline { list-style: none; margin: 18px 0 0; padding: 0 0 0 18px; border-left: 2px solid var(--hairline); }
+.timeline li { position: relative; padding: 0 0 16px 14px; }
+.timeline li:last-child { padding-bottom: 0; }
+.timeline li::before {
+  content: ""; position: absolute; left: -23px; top: 7px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--brand);
+}
+.timeline-date { margin: 0; font-size: 0.76rem; color: var(--faint); }
+.timeline-note {
+  margin: 2px 0 0; font-size: 0.91rem; color: var(--ink-soft);
+  white-space: pre-wrap;
+  /* A pasted URL or a 400-character word with no spaces would otherwise widen
+   * the page itself rather than wrapping, which is what produced the sideways
+   * scroll the rail then had to defend against. */
+  overflow-wrap: anywhere;
+}
+.timeline-meta { margin: 4px 0 0; font-size: 0.8rem; }
